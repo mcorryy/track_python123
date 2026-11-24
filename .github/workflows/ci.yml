@@ -1,0 +1,82 @@
+name: Python CI Pipeline (ATA Software Testing)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  quality-gate:
+    name: Lint & Typecheck (Python 3.11)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff mypy pytest pytest-cov
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+
+      - name: Run Ruff Linter & Formatter Check
+        run: |
+          ruff check --config pyproject.toml .
+
+      - name: Run Mypy Strict Type Analysis
+        run: |
+          mypy --strict --config-file pyproject.toml src/
+
+  test-matrix:
+    name: Test Suite (Python ${{ matrix.python-version }})
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+
+      - name: Install Test Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-cov
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+
+      - name: Run Pytest with Coverage
+        run: |
+          python -m pytest --cov=src \
+                 --cov-report=xml:coverage.xml \
+                 --cov-report=term \
+                 --junitxml=test-results.xml \
+                 tests/
+
+      - name: Archive Test Results & Coverage XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-test-reports-${{ matrix.python-version }}
+          path: |
+            test-results.xml
+            coverage.xml
+          retention-days: 14
