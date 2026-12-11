@@ -44,3 +44,13 @@ def test_tlv_round_trip(records: list[TlvRecord]) -> None:
     decoded = parse_tlv(encoded)
 
     assert decoded == records
+
+def test_encode_tlv_rejects_invalid_records() -> None:
+    with pytest.raises(ValueError, match="Tag must be between 0 and 255"):
+        encode_tlv([TlvRecord(tag=256, value=b"a")])
+
+    with pytest.raises(TypeError, match="Value must be bytes"):
+        encode_tlv([TlvRecord(tag=1, value="not-bytes")])  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError, match="Value is too long"):
+        encode_tlv([TlvRecord(tag=1, value=b"x" * 65536)])

@@ -87,3 +87,26 @@ class TestResourcePoolMemory:
         assert total_growth_bytes < 20_000, (
             f"Memory leak detected: {total_growth_bytes} bytes accumulated"
         )
+    def test_should_handle_capacity_limits_and_closed_states(self) -> None:
+        """Cover validation, exhaustion, and closed-handle edge cases."""
+        with pytest.raises(ValueError, match="positive"):
+            ResourcePool(max_capacity=0)
+
+        pool = ResourcePool(max_capacity=1)
+        h1 = pool.acquire()
+
+        with pytest.raises(RuntimeError, match="exhausted"):
+            pool.acquire()
+
+        h1.close()
+        pool.release(h1)
+        assert pool.available_count == 0
+
+        with pytest.raises(RuntimeError, match="closed handle"), h1:
+            pass
+
+        pool2 = ResourcePool(max_capacity=1)
+        h2 = pool2.acquire()
+        pool2.close()
+        pool2.release(h2)
+        assert h2.is_open is False

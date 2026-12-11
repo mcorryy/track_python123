@@ -53,3 +53,16 @@ def test_should_reject_invalid_token_strings() -> None:
 
         assert manager.is_token_valid("wrong_token") is False
         assert manager.is_token_valid("") is False
+def test_should_handle_uninitialized_and_invalid_token_operations() -> None:
+    manager = AuthTokenManager()
+
+    assert manager.remaining_seconds == 0
+    with pytest.raises(ValueError, match="No active token to refresh"):
+        manager.refresh_token()
+
+    with pytest.raises(ValueError, match="Token cannot be empty"):
+        manager.issue_token("")
+
+    manager.issue_token("valid_token")
+    manager._expiration = None
+    assert manager.is_token_valid("valid_token") is False
