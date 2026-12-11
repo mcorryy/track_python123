@@ -50,3 +50,14 @@ class TestCitizenIdValidator:
 
         # Assert
         assert gender == Gender.FEMALE
+    def test_should_reject_nip_with_invalid_format(self) -> None:
+        assert CitizenIdValidator.is_valid_nip("12345") is False
+        assert CitizenIdValidator.is_valid_nip("123456321A") is False
+
+    def test_should_reject_nip_when_checksum_remainder_is_ten(self) -> None:
+        # 1*4 + 1*6 = 10 -> 10 % 11 == 10 (invalid NIP per Polish rules)
+        assert CitizenIdValidator.is_valid_nip("0000010100") is False
+
+    def test_should_raise_error_when_extracting_gender_from_invalid_pesel(self) -> None:
+        with pytest.raises(ValueError, match="not a valid PESEL"):
+            CitizenIdValidator.extract_pesel_gender("invalid_pesel")
